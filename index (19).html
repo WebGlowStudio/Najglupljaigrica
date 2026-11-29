@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Najgluplja igrica na svetu</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden}
+body{font-family:'Comic Sans MS','Chalkboard SE','Comic Neue',cursive;background:#ffe94d;color:#222;touch-action:manipulation}
+#top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:12px 16px;font-size:15px;font-weight:bold;z-index:5}
+#top span{background:#fff;border:3px solid #222;border-radius:14px;padding:6px 12px;box-shadow:3px 3px 0 #222}
+#stage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:70px 20px 40px;text-align:center}
+h1{font-size:clamp(26px,7vw,46px);line-height:1.15;margin-bottom:10px;transform:rotate(-2deg)}
+.sub{font-size:16px;opacity:.7;margin-bottom:30px;min-height:20px}
+.btn{font-family:inherit;font-size:22px;font-weight:bold;padding:18px 34px;border:4px solid #222;border-radius:20px;background:#fff;box-shadow:5px 5px 0 #222;cursor:pointer;transition:transform .08s}
+.btn:active{transform:translate(3px,3px);box-shadow:2px 2px 0 #222}
+.row{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+.abs{position:absolute}
+#toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%) scale(0);background:#222;color:#fff;padding:14px 22px;border-radius:16px;font-size:18px;transition:transform .2s;z-index:10;max-width:90%;text-align:center}
+#toast.on{transform:translateX(-50%) scale(1)}
+.shake{animation:sh .4s}
+@keyframes sh{0%,100%{transform:translate(0)}20%{transform:translate(-14px,6px)}40%{transform:translate(12px,-8px)}60%{transform:translate(-10px,4px)}80%{transform:translate(8px,-4px)}}
+#fail{position:fixed;inset:0;background:#e63946;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:20;text-align:center;padding:20px}
+#fail.on{display:flex}
+#fail h2{font-size:clamp(40px,12vw,80px);transform:rotate(3deg)}
+#fail p{font-size:20px;margin:10px 0 30px}
+.big{font-size:70px;font-weight:bold}
+.dot{width:9px;height:9px;border-radius:50%;background:#222;border:0;padding:0;box-shadow:none}
+.free{background:#ff6b6b;color:#fff;animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.08) rotate(2deg)}}
+.bar{width:260px;height:26px;border:4px solid #222;border-radius:14px;background:#fff;overflow:hidden;margin:16px auto}
+.bar i{display:block;height:100%;background:#2ec4b6;width:0}
+.confetti{position:fixed;top:-20px;font-size:28px;animation:fall linear forwards;z-index:30;pointer-events:none}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+</style>
+</head>
+<body>
+<div id="top"><span id="lvl">Nivo 1/10</span><span id="deaths">💀 0</span></div>
+<div id="stage"></div>
+<div id="toast"></div>
+<div id="fail"><h2 id="failT">IZGUBIO SI</h2><p id="failP"></p><button class="btn" id="again">Ispočetka 😭</button></div>
+
+<script>
+const S=document.getElementById('stage');
+let L=0,deaths=+(localStorageGet('ng_d')||0),timers=[];
+function localStorageGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function localStorageSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+document.getElementById('deaths').textContent='💀 '+deaths;
+
+const insults=['Stvarno?','Moja baka bi ovo prešla.','Wow. Samo wow.','Pokušaj mozgom ovaj put.','Ni riba ne bi pogrešila.','Bravo, vraćaš se na početak!','To je bilo... hrabro.','Telefon se stidi tebe.','Hajde opet, šampione.'];
+function clearT(){timers.forEach(t=>{clearTimeout(t);clearInterval(t)});timers=[]}
+function T(fn,ms){const t=setTimeout(fn,ms);timers.push(t);return t}
+function I(fn,ms){const t=setInterval(fn,ms);timers.push(t);return t}
+function toast(m,ms=1600){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),ms)}
+function vib(){try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
+function el(h){S.innerHTML=h}
+function btn(txt,cls=''){const b=document.createElement('button');b.className='btn '+cls;b.textContent=txt;return b}
+function head(t,s=''){el(`<h1>${t}</h1><p class="sub">${s}</p>`)}
+
+function fail(msg){
+  clearT();vib();deaths++;localStorageSet('ng_d',deaths);
+  document.getElementById('deaths').textContent='💀 '+deaths;
+  document.getElementById('failP').textContent=msg||insults[Math.floor(Math.random()*insults.length)];
+  document.getElementById('failT').textContent=['IZGUBIO SI','NE.','BRAVO 👏 (ne)','UPS'][Math.floor(Math.random()*4)];
+  document.getElementById('fail').classList.add('on');
+}
+document.getElementById('again').onclick=()=>{document.getElementById('fail').classList.remove('on');go(0)};
+function next(msg){clearT();if(msg)toast(msg);go(L+1)}
+function go(n){L=n;clearT();document.getElementById('lvl').textContent='Nivo '+Math.min(n+1,10)+'/10';S.className='';levels[n]()}
+function rand(a,b){return a+Math.random()*(b-a)}
+function place(b){const w=innerWidth-b.offsetWidth-20,h=innerHeight-b.offsetHeight-20;b.style.left=rand(10,w)+'px';b.style.top=rand(70,h)+'px'}
+
+const levels=[
+// 1
+()=>{head('Klikni dugme.','Lakše ne može.');const b=btn('KLIKNI');S.appendChild(b);b.onclick=()=>next('Bravo, genije 🧠')},
+// 2
+()=>{head('Klikni CRVENO dugme.','Pažljivo.');const r=document.createElement('div');r.className='row';
+  const a=btn('CRVENO');a.style.background='#2ec4b6';const c=btn('ZELENO');c.style.background='#e63946';c.style.color='#fff';
+  (Math.random()<.5?[a,c]:[c,a]).forEach(x=>r.appendChild(x));S.appendChild(r);
+  a.onclick=()=>fail('Rekli smo CRVENO dugme. Ne dugme na kom piše crveno.');c.onclick=()=>next('Ok, vidiš boje. Bravo.')},
+// 3
+()=>{head('Uhvati dugme.','Samo ga klikni. Šta može da bude teško?');const b=btn('ULOVI ME');b.classList.add('abs');S.appendChild(b);
+  b.style.left=(innerWidth/2-80)+'px';b.style.top=(innerHeight/2+20)+'px';let runs=0;
+  const run=e=>{if(runs<9){e.preventDefault();runs++;place(b);if(runs===9){b.textContent='umoran sam 🥵';}}};
+  b.addEventListener('pointerdown',run);b.addEventListener('mouseenter',e=>{if(runs<9){runs++;place(b);if(runs===9)b.textContent='umoran sam 🥵'}});
+  let tiredAt=0;new MutationObserver(()=>{if(!tiredAt&&runs>=9)tiredAt=Date.now()}).observe(b,{childList:true});
+  b.onclick=()=>{if(runs>=9&&tiredAt&&Date.now()-tiredAt>350)next('Jadno dugme. Srećan si sad?')}},
+// 4
+()=>{head('Klikni 50 puta.','Brzo.');const n=document.createElement('div');n.className='big';n.textContent='0';S.appendChild(n);
+  const b=btn('KLIK');b.style.marginTop='20px';S.appendChild(b);let c=0,reset=false,trap=Math.floor(rand(38,47));
+  b.onclick=()=>{c++;if(!reset&&c===trap){c=0;reset=true;toast('Ups, izgubio sam broj. Kreni opet 🙃',2200);S.classList.add('shake');T(()=>S.classList.remove('shake'),400)}
+    n.textContent=c;if(c>=50)next('Prsti ti gore? Odlično.')}},
+// 5
+()=>{head('Ne diraj NIŠTA 8 sekundi.','');S.insertAdjacentHTML('beforeend','<div class="bar"><i id="pb"></i></div>');
+  const sub=S.querySelector('.sub');let t=0;const lures=['🍕 BESPLATNA PICA','🎁 KLIKNI ZA POKLON','💸 OSVOJI 1000€','🐶 POMAZI KUCU','❌ ZATVORI REKLAMU'];
+  const tick=I(()=>{t+=100;document.getElementById('pb').style.width=(t/80)+'%';sub.textContent=(8-t/1000).toFixed(1)+'s';
+    if(t%1500===0){const b=btn(lures[Math.floor(Math.random()*lures.length)],'free abs');S.appendChild(b);place(b)}
+    if(t>=8000){S.removeEventListener('pointerdown',touch);next('Neverovatna samokontrola.')}},100);
+  const touch=()=>{S.removeEventListener('pointerdown',touch);fail('Rekli smo NIŠTA. Ni picu.')};S.addEventListener('pointerdown',touch)},
+// 6
+()=>{head('Klikni NAJMANJE dugme.','');const r=document.createElement('div');r.className='row';
+  ['MALO','JA SAM MALO','najmanje','sitno'].forEach(t=>{const b=btn(t);b.onclick=()=>fail('To nije najmanje dugme. Gledaj bolje.');r.appendChild(b)});
+  S.appendChild(r);const d=document.createElement('button');d.className='btn dot abs';S.appendChild(d);
+  d.style.left=rand(30,innerWidth-40)+'px';d.style.top=rand(innerHeight*.72,innerHeight-40)+'px';d.onclick=()=>next('Kako si ga uopšte našao?!')},
+// 7
+()=>{head('Koliko je 2 + 2?','');const r=document.createElement('div');r.className='row';
+  const opts=[['4',0],['22',0],['Riba 🐟',1],['5',0]];opts.sort(()=>Math.random()-.5);
+  opts.forEach(([t,ok])=>{const b=btn(t);b.onclick=()=>ok?next('Naravno da je riba. Svi to znaju.'):fail(t==='4'?'4?! Mislio si da je ovo normalna igrica?':'Ne. Nije.');r.appendChild(b)});
+  S.appendChild(r);S.querySelector('.sub').textContent='Hint: ovo je najgluplja igrica na svetu.'},
+// 8
+()=>{head('Klikni dugme kad postane ZELENO.','Ni pre, ni posle.');const b=btn('ČEKAJ...');b.style.background='#e63946';b.style.color='#fff';S.appendChild(b);
+  let green=false;T(()=>{green=true;b.style.background='#2ec4b6';b.textContent='SAD!';T(()=>{if(green){green=false;b.style.background='#e63946';b.textContent='zakasnio si 🐢';T(()=>fail('Prespor si. Puž bi stigao.'),600)}},450)},rand(2000,5000));
+  b.onclick=()=>green?next('Refleksi mačke!'):fail('Rekli smo kad postane ZELENO.')},
+// 9
+()=>{head('Napiši: glupost','');S.insertAdjacentHTML('beforeend','<input id="inp" autocomplete="off" style="font-family:inherit;font-size:24px;padding:14px;border:4px solid #222;border-radius:16px;width:260px;text-align:center;box-shadow:5px 5px 0 #222;user-select:text;-webkit-user-select:text">');
+  const i=document.getElementById('inp');S.querySelector('.sub').textContent='Unazad.';const swap={a:'e',e:'a',o:'u',u:'o'};let sw=true;
+  i.addEventListener('input',()=>{let v=i.value;if(sw&&v.length>3){i.value=v.split('').map(c=>swap[c]||c).join('');sw=false;toast('Hm, tastatura ti je čudna 🤔');}
+    if(i.value.toLowerCase().trim()==='tsopulg')next('tsopulg! Bravo.')});i.focus()},
+// 10
+()=>{head('🏆 POSLEDNJI NIVO 🏆','Samo klikni POBEDA.');const b=btn('POBEDA 🎉');b.style.background='#2ec4b6';S.appendChild(b);
+  b.onclick=()=>{b.textContent='čekaj...';T(()=>{head('Hahahaha.','Stvarno si mislio da je toliko lako?');const r=btn('Da 😢');const c=btn('Ne 😎');const w=document.createElement('div');w.className='row';w.append(r,c);S.appendChild(w);
+    r.onclick=()=>fail('Iskrenost se ne nagrađuje ovde.');c.onclick=win},700)}}
+];
+
+function win(){clearT();document.getElementById('lvl').textContent='POBEDA';
+  el(`<h1>STVARNO SI POBEDIO 🏆</h1><p class="sub">Umro si ${deaths} puta. Ponosni smo. Malo.</p>`);
+  const p=btn('🍕 UZMI SVOJU PICU');p.classList.add('free');p.style.marginBottom='16px';S.appendChild(p);p.onclick=pizza;
+  const b=btn('Igraj opet (zašto?)');S.appendChild(b);b.onclick=()=>{deaths=0;localStorageSet('ng_d',0);document.getElementById('deaths').textContent='💀 0';go(0)};
+  for(let k=0;k<40;k++){const c=document.createElement('div');c.className='confetti';c.textContent=['🎉','🐟','💀','🏆','🍕'][k%5];c.style.left=Math.random()*100+'vw';c.style.animationDuration=rand(2,4)+'s';c.style.animationDelay=rand(0,1.5)+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),6000)}}
+
+function pizza(){clearT();document.getElementById('lvl').textContent='PICERIJA 🍕';
+  el(`<h1>Sastavi svoju picu</h1><p class="sub" id="psub">Dodaj šta god hoćeš. Stvarno šta god.</p>
+  <div id="pz" style="position:relative;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,#ffd166 55%,#e9a23b 56%,#c8791f 100%);border:4px solid #222;box-shadow:5px 5px 0 #222;margin-bottom:18px;overflow:hidden"></div>
+  <div class="row" id="tops" style="gap:8px;max-width:360px"></div>`);
+  const pz=document.getElementById('pz'),tops=document.getElementById('tops'),sub=document.getElementById('psub');
+  const list=[['🍅','paradajz'],['🧀','sir'],['🍄','pečurke'],['🍍','ananas (hrabro)'],['🐟','riba iz nivoa 7'],['🧦','čarapa'],['🍫','čokolada'],['🌶️','ljuto'],['📱','tvoj telefon'],['🦆','patka'],['🥒','kiseli krastavac'],['💀','tvoje smrti']];
+  let n=0;const added=[];
+  list.forEach(([e,name])=>{const b=btn(e);b.style.padding='10px 14px';b.style.fontSize='26px';
+    b.onclick=()=>{for(let k=0;k<3;k++){const s=document.createElement('span');s.textContent=e;s.style.cssText=`position:absolute;font-size:28px;left:${rand(25,185)}px;top:${rand(25,185)}px;transform:rotate(${rand(-40,40)}deg)`;pz.appendChild(s)}
+      n++;if(!added.includes(name))added.push(name);sub.textContent='Dodato: '+name+(n>6?' … ozbiljno?':'')};tops.appendChild(b)});
+  const o=btn('NARUČI 🛵');o.style.background='#2ec4b6';o.style.marginTop='18px';S.appendChild(o);
+  o.onclick=()=>{if(!n){toast('Prazna pica? Čak i ova igrica ima standarde.');return}
+    const msgs=['Primamo porudžbinu...','Kuvar plače...','Dostavljač je pogledao picu i dao otkaz...','Tražimo novog dostavljača...'];
+    o.disabled=true;let i=0;sub.textContent=msgs[0];const it=I(()=>{i++;if(i<msgs.length)sub.textContent=msgs[i];else{clearT();
+      el(`<h1>Porudžbina primljena ✅</h1><p class="sub" style="font-size:18px;opacity:1">Tvoja pica sa: <b>${added.join(', ')}</b></p>
+      <div class="big" style="font-size:40px;margin:10px 0">🛵💨</div>
+      <p class="sub" style="font-size:20px;opacity:1">Očekivana dostava: <b>${2031+Math.floor(rand(0,40))}. godina</b></p>
+      <p class="sub">Plaćanje pouzećem. Dostavljač prima samo ribe 🐟</p>`);
+      const a=btn('Igraj opet (zašto?)');S.appendChild(a);a.onclick=()=>{deaths=0;localStorageSet('ng_d',0);document.getElementById('deaths').textContent='💀 0';go(0)}}},1300)}}
+
+go(0);
+</script>
+</body>
+</html>
